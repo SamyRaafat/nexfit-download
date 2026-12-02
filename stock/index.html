@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="تحديث المتاح — مدار">
+<meta property="og:description" content="افتح واضغط على ما نفد، ثم احفظ. بلا تطبيق ولا تسجيل.">
+<title>تحديث المتاح — مدار</title>
+<link rel="icon" type="image/png" href="../app/icons/Icon-192.png">
+<style>
+  :root{--navy:#082B50;--green:#0F6E56;--red:#B3261E;--line:#dfe5ec}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Cairo,Tahoma,Arial,sans-serif;background:#F6F4EF;color:#16222f;line-height:1.6;font-size:17px;padding-bottom:110px}
+  .wrap{max-width:720px;margin:auto;padding:0 12px}
+  header{background:var(--navy);color:#fff;padding:18px 16px;text-align:center}
+  header h1{font-size:1.4rem}header p{color:#cfe0f1;font-size:.95rem}
+  .hint{background:#fff8e6;border:1px solid #f0d58a;border-radius:12px;padding:10px 14px;margin:12px 0}
+  input,textarea{width:100%;font:inherit;padding:12px;border:1px solid #b9c4d0;border-radius:12px;background:#fff}
+  .row{display:flex;gap:8px;margin:10px 0}
+  button{font:inherit;font-weight:700;border-radius:12px;border:1px solid #b9c4d0;background:#fff;color:var(--navy);padding:10px 12px;min-height:48px;cursor:pointer}
+  .row button{flex:1}
+  button:focus-visible,input:focus-visible{outline:3px solid #D6A13A;outline-offset:2px}
+  .p{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px;margin-top:10px}
+  .p img,.p .noimg{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#e9edf2;flex:none}
+  .p .t{flex:1;min-width:0}.p .t b{display:block;overflow-wrap:anywhere}.p .t span{color:#4b5a6a;font-size:.9rem}
+  .p.off{background:#fdf1f0;border-color:#e8b4b0}.p.chg{border-color:#D6A13A}
+  .sw{flex:none;width:92px;color:#fff;background:var(--green);border:0}.off .sw{background:var(--red)}
+  .bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:12px}
+  .bar button{display:block;width:100%;max-width:696px;margin:auto;background:var(--green);color:#fff;border:0;font-size:1.1rem;min-height:56px}
+  .bar button:disabled{background:#7b8a98}
+  .msg{text-align:center;padding:50px 20px;font-size:1.1rem}
+  details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0}summary{font-weight:700;cursor:pointer}
+  details textarea{margin:8px 0}
+</style>
+</head>
+<body>
+<header><h1 id="name">تحديث المتاح</h1><p id="last"></p></header>
+<main class="wrap" id="main"><p class="msg">جارٍ التحميل…</p></main>
+<div class="bar" id="bar" hidden><button id="save"></button></div>
+<script>
+const URL_ = 'https://mwzjxjmvokdeijwnaesk.supabase.co/rest/v1/rpc/';
+const KEY = 'sb_publishable_yAMh2iapZYTYwxycO9FSPA_cWNuuEP2';
+// الرمز بعد # فلا يصل إلى سجلّات الموقع
+const token = location.hash.slice(1);
+const $ = id => document.getElementById(id);
+const digits = s => String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const norm = s => digits(s).trim().toLowerCase();
+let list = [], busy = false;
+
+async function rpc(fn, body) {
+  const r = await fetch(URL_ + fn, {method: 'POST', headers: {apikey: KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function ago(t) {
+  if (!t) return 'لم يُحدَّث بعد';
+  const h = Math.floor((Date.now() - new Date(t)) / 36e5);
+  return 'آخر تحديث: ' + (h < 1 ? 'منذ أقل من ساعة' : h < 24 ? 'منذ ' + h + ' ساعة' : 'منذ ' + Math.floor(h / 24) + ' يوم');
+}
+function message(t) { $('main').replaceChildren(el('p', 'msg', t)); $('bar').hidden = true; }
+const changed = () => list.filter(p => p.on !== p.was);
+
+function paint(p) {
+  p.el.className = 'p' + (p.on ? '' : ' off') + (p.on !== p.was ? ' chg' : '');
+  p.btn.textContent = p.on ? 'متاح' : 'نفد';
+  p.btn.setAttribute('aria-pressed', p.on);
+}
+function bar() {
+  const n = changed().length;
+  $('save').textContent = busy ? 'جارٍ الحفظ…' : n ? 'احفظ (' + n + ' تغيير)' : 'لا تغيير — المتاح صحيح اليوم';
+  $('save').disabled = busy;
+}
+function setAll(f) { if (busy) return; list.forEach(p => { p.on = f(p); paint(p); }); bar(); }
+
+function render() {
+  const m = $('main'); m.replaceChildren();
+  if (!list.length) return message('لا توجد منتجات معروضة لك في سوق مدار حاليًا.');
+  m.append(el('p', 'hint', 'اضغط على الزرّ الأخضر أمام المنتج الذي نفد ليصير أحمر، ثم اضغط «احفظ» بالأسفل.'));
+  const q = el('input'); q.placeholder = 'ابحث بالكود أو الاسم'; q.setAttribute('aria-label', q.placeholder);
+  q.oninput = () => list.forEach(p => p.el.hidden = !(norm(p.code + ' ' + p.name).includes(norm(q.value))) );
+  m.append(q);
+  const row = el('div', 'row'), a = el('button', '', 'الكل متاح'), b = el('button', '', 'الكل نفد');
+  a.onclick = () => setAll(() => true);
+  b.onclick = () => { if (confirm('تعليم كل المنتجات «نفد»؟ لن يُحفظ حتى تضغط «احفظ».')) setAll(() => false); };
+  row.append(a, b); m.append(row);
+  if (list.some(p => p.code)) {
+    const d = el('details'), t = el('textarea'), go = el('button', '', 'هذه هي المتاحة فقط'), out = el('p');
+    t.rows = 2; t.placeholder = '664، 653، 645'; t.setAttribute('aria-label', 'أكواد المتاح');
+    go.onclick = () => {
+      // «A-12» كود واحد إن كان مسجّلًا، و«664-653» كودان
+      const known = new Set(list.filter(p => p.code).map(p => norm(p.code)));
+      const codes = [...new Set(norm(t.value).split(/[\s,،;؛]+/).flatMap(c => known.has(c) ? [c] : c.split(/[-\/]+/)).filter(Boolean))];
+      const hit = p => p.code && (codes.includes(norm(p.code)));
+      if (!list.some(hit)) { out.textContent = 'لم يُطابق أي كود. لم يتغيّر شيء.'; return; }
+      const miss = codes.filter(c => !list.some(p => p.code && norm(p.code) === c));
+      const blank = list.filter(p => !p.code).length;
+      setAll(p => p.code ? hit(p) : p.on);   // بلا كود: يبقى كما هو
+      out.textContent = 'متاح الآن: ' + list.filter(hit).length + (miss.length ? ' · أكواد غير مسجّلة: ' + miss.join('، ') : '')
+        + (blank ? ' · ' + blank + ' منتج بلا كود لم يتغيّر' : '') + '. راجع ثم احفظ.';
+    };
+    d.append(el('summary', '', 'أو اكتب أكواد المتاح مرة واحدة'), t, go, out); m.append(d);
+  }
+  for (const p of list) {
+    p.el = el('div');
+    let img = el('div', 'noimg');
+    if (/^https:\/\//.test(p.image || '')) { img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = p.image; }
+    const t = el('div', 't'); t.append(el('b', '', p.code ? 'كود ' + p.code : p.name));
+    t.append(el('span', '', p.code ? p.name : p.spec || ''));
+    p.btn = el('button', 'sw'); p.btn.setAttribute('aria-label', p.name + ' متاح');
+    p.btn.onclick = () => { if (busy) return; p.on = !p.on; paint(p); bar(); };
+    p.el.append(img, t, p.btn); m.append(p.el); paint(p);
+  }
+  $('bar').hidden = false; bar();
+}
+
+$('save').onclick = async () => {
+  const c = changed(), off = c.filter(p => !p.on).map(p => p.id), on = c.filter(p => p.on).map(p => p.id);
+  if (off.length && !list.some(p => p.on) && !confirm('كل منتجاتك ستختفي من سوق مدار. هل أنت متأكد؟')) return;
+  busy = true; bar();
+  try {
+    await rpc('madar_avail_save', {p_token: token, p_off: off, p_on: on});
+    c.forEach(p => { p.was = p.on; paint(p); });
+    $('last').textContent = ago(new Date());
+    busy = false; bar(); alert('تم الحفظ ✓ شكرًا لك');
+  } catch (e) { busy = false; bar(); alert('لم يتم الحفظ. تأكّد من الإنترنت ثم حاول مرة أخرى.'); }
+};
+
+(async () => {
+  if (!/^[0-9a-f]{32}$/.test(token)) return message('الرابط غير مكتمل. افتحه كما وصلك من مدار.');
+  try {
+    const d = await rpc('madar_avail_page', {p_token: token});
+    if (!d) return message('هذا الرابط لم يعد يعمل. اطلب رابطًا جديدًا من مدار.');
+    $('name').textContent = d.name; $('last').textContent = ago(d.updated_at);
+    list = d.products.map(p => ({...p, was: p.on})); render();
+  } catch (e) { message('تعذّر التحميل. تأكّد من الإنترنت ثم أعد فتح الرابط.'); }
+})();
+</script>
+</body>
+</html>
