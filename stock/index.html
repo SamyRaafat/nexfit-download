@@ -92,7 +92,7 @@ function render() {
     go.onclick = () => {
       // «A-12» كود واحد إن كان مسجّلًا، و«664-653» كودان
       const known = new Set(list.filter(p => p.code).map(p => norm(p.code)));
-      const codes = [...new Set(norm(t.value).split(/[\s,،;؛]+/).flatMap(c => known.has(c) ? [c] : c.split(/[-\/]+/)).filter(Boolean))];
+      const codes = [...new Set(norm(t.value).replace(/code|كود/g, ' ').replace(/([a-z]+)\s+(?=\d)/g, '$1').split(/[\s,،;؛]+/).flatMap(c => known.has(c) ? [c] : c.split(/[-\/]+/)).filter(Boolean))];
       const hit = p => p.code && (codes.includes(norm(p.code)));
       if (!list.some(hit)) { out.textContent = 'لم يُطابق أي كود. لم يتغيّر شيء.'; return; }
       const miss = codes.filter(c => !list.some(p => p.code && norm(p.code) === c));
@@ -108,7 +108,7 @@ function render() {
     let img = el('div', 'noimg');
     if (/^https:\/\//.test(p.image || '')) { img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = p.image; }
     const t = el('div', 't'); t.append(el('b', '', p.code ? 'كود ' + p.code : p.name));
-    t.append(el('span', '', p.code ? p.name : p.spec || ''));
+    t.append(el('span', '', p.code && norm(p.name) !== norm(p.code) ? p.name : p.spec || ''));
     p.btn = el('button', 'sw'); p.btn.setAttribute('aria-label', p.name + ' متاح');
     p.btn.onclick = () => { if (busy) return; p.on = !p.on; paint(p); bar(); };
     p.el.append(img, t, p.btn); m.append(p.el); paint(p);
