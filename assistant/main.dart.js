@@ -36375,7 +36375,7 @@ s.cancel()
 p=new q.SpeechSynthesisUtterance(m)
 q=n?"ar-EG":"en-US"
 p.lang=q
-p.rate=0.7
+p.rate=0.55
 r=p
 s.speak(r)}catch(o){}},
 aZh(a){var s=A.c5("[^0-9]",!0,!1),r=A.en(a,s,"")
