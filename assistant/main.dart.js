@@ -36375,7 +36375,7 @@ s.cancel()
 p=new q.SpeechSynthesisUtterance(m)
 q=n?"ar-EG":"en-US"
 p.lang=q
-p.rate=0.9
+p.rate=0.7
 r=p
 s.speak(r)}catch(o){}},
 aZh(a){var s=A.c7("[^0-9]",!0,!1),r=A.en(a,s,"")
@@ -120841,7 +120841,8 @@ a.a=r
 q=s.b
 p=this.avf(r)
 o=t.p
-n=A.a([new A.dv(B.cz,b,b,A.lc(B.Xk,B.apC,new A.aw_(a),b,A.uP(b,b,b,b,b,b,b,b,b,B.p,b,b,B.tY,b,b,b,b,b,b)),b),B.LH],o)
+n=A.a([],o)
+if(p.length>1)B.b.P(n,A.a([new A.dv(B.cz,b,b,A.lc(B.Xk,B.apC,new A.aw_(a),b,A.uP(b,b,b,b,b,b,b,b,b,B.p,b,b,B.tY,b,b,b,b,b,b)),b),B.LH],o))
 for(m=p.length,l=this.d,k=0;k<p.length;p.length===m||(0,A.K)(p),++k){j=p[k]
 i=A.cP(B.p,B.Om,b,B.Xh,18,b,new A.aw0(j),B.V,b,b,"\u0627\u0633\u062a\u0645\u0639 \u0644\u0644\u062c\u0645\u0644\u0629",B.cK)
 h=A.a([],o)
