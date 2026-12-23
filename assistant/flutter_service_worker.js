@@ -26,15 +26,16 @@ const RESOURCES = {"assets/AssetManifest.bin": "0b0a3415aad49b6e9bf965ff578614f9
 "canvaskit/skwasm_st.wasm": "56c3973560dfcbf28ce47cebe40f3206",
 "favicon.png": "f36d3e050235a05f75ab4e851f6ab217",
 "flutter.js": "76f08d47ff9f5715220992f993002504",
-"flutter_bootstrap.js": "08354b78ca99435a0b7412da44c58cb4",
+"flutter_bootstrap.js": "83b04431fb8bc79e0156ec355c166a91",
 "icons/Icon-192.png": "810b45031c9e63f4215f8738fb79f597",
 "icons/Icon-512.png": "8b2918329f74a2383d34811a5d42a22f",
 "icons/Icon-maskable-192.png": "935c9a522b937d4c5e8148139cee69cd",
 "icons/Icon-maskable-512.png": "c7d8ce89e5682220f186ee3714fec04c",
 "index.html": "e2893b22e38ee3a59e19150cab35b5f2",
 "/": "e2893b22e38ee3a59e19150cab35b5f2",
-"main.dart.js": "d9eb1ed7f90163a95045c3bc2579dbb3",
+"main.dart.js": "d364f2fc4e2041d3288c936793cfe4db",
 "manifest.json": "008b3d1f753078a1d8222a2c523584b7",
+"sw_offline.js": "6889d487b3c8e60be2b352e03050235d",
 "version.json": "5548e5dd7fad026038753da0eeef495a"};
 // The application shell files that are downloaded before a service worker can
 // start.
@@ -206,3 +207,40 @@ function onlineFirst(event) {
     })
   );
 }
+
+// ───── مدار: العمل بلا إنترنت (يُلحَق بآخر flutter_service_worker.js بعد كل بناء) ─────
+// عامل خدمة Flutter لا يخزّن شيئًا حين يكون التطبيق في مسار فرعي (/nexfit-download/assistant/)،
+// فهذا المستمع يتولّى: ملفات التطبيق (الشبكة أولًا ثم المحفوظ)، وCanvasKit والخطوط من gstatic
+// وصور الدروس من Supabase Storage (المحفوظ أولًا، بمفتاح بلا رمز التوقيع).
+const MADAR_OFFLINE = 'madar-offline-v1';
+
+function madarCacheFirst(req, key) {
+  return caches.open(MADAR_OFFLINE).then((c) => c.match(key).then((hit) => hit || fetch(req).then((r) => {
+    if (r && (r.ok || r.type === 'opaque')) c.put(key, r.clone());
+    return r;
+  })));
+}
+
+function madarNetworkFirst(req, key) {
+  return caches.open(MADAR_OFFLINE).then((c) => fetch(req).then((r) => {
+    if (r && r.ok) c.put(key, r.clone());
+    return r;
+  }).catch(() => c.match(key).then((hit) => hit || Response.error())));
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.hostname.endsWith('gstatic.com') || url.hostname === 'fonts.googleapis.com') {
+    return event.respondWith(madarCacheFirst(req, req.url));
+  }
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.indexOf('/storage/v1/object/') !== -1) {
+    return event.respondWith(madarCacheFirst(req, url.origin + url.pathname));
+  }
+  const scope = self.registration.scope;
+  if (req.url.indexOf(scope) === 0) {
+    const key = req.mode === 'navigate' ? scope : url.origin + url.pathname;
+    return event.respondWith(madarNetworkFirst(req, key));
+  }
+});
