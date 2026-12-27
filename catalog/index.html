@@ -110,8 +110,8 @@ const BAND = '<svg class="band" viewBox="0 0 210 24" aria-hidden="true"><path fi
 const two = n => String(n).padStart(2, '0');
 
 function render() {
-  const cid = $('sec').value, days = +$('when').value || 0, since = days ? ago(days) : '', fresh = ago(30), date = day(today).replace(/-/g, '/');
-  const list = prods.filter(p => (!cid || p.category_id === +cid) && (!since || (p.published_at || '') >= since));
+  const cid = $('sec').value, ids = cid.split('-').map(Number), days = +$('when').value || 0, since = days ? ago(days) : '', fresh = ago(30), date = day(today).replace(/-/g, '/');
+  const list = prods.filter(p => (!cid || ids.includes(p.category_id)) && (!since || (p.published_at || '') >= since));
   const u = new URLSearchParams(); if (days) u.set('new', days); if (cid) u.set('c', cid);
   history.replaceState(null, '', u.size ? '?' + u : location.pathname);
   if (!list.length) { $('m').innerHTML = '<p class="msg">لا توجد منتجات في هذا الاختيار الآن.<br>No products here right now.</p>'; return; }
@@ -151,7 +151,10 @@ async function load() {
   for (const c of cats) c.name = c.name.replace('رحام', 'رخام'); // خطأ كتابة في اسم القسم بالسوق
   const used = cats.filter(c => prods.some(p => p.category_id === c.id));
   $('sec').innerHTML = '<option value="">كل الأقسام</option>' + used.map(c => `<option value="${+c.id}">${esc(c.name)}</option>`).join('');
-  if (used.some(c => String(c.id) === q.get('c'))) $('sec').value = q.get('c');
+  // ?c=19 قسم واحد، ?c=19-14 عدة أقسام (تظهر كاختيار أول، والعميل يغيّره متى شاء)
+  const want = used.filter(c => (q.get('c') || '').split('-').includes(String(c.id))).map(c => c.id).join('-');
+  if (want.includes('-')) $('sec').add(new Option(`الأقسام المختارة (${want.split('-').length})`, want), 1);
+  if (want) $('sec').value = want;
   const n = Math.min(365, parseInt(q.get('new')) || 0);
   if (n > 0) { if (n !== 30) $('when').add(new Option(`الجديد خلال ${n} يومًا`, n)); $('when').value = String(n); }
   render();
